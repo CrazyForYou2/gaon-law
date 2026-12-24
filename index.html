@@ -399,22 +399,27 @@ if(calm||navigator.connection?.saveData){}else{
  const POS=[[0.2, 5.76, 3.8], [0.79, 5.97, 2.63], [1.5, 6.09, 1.54], [2.19, 6.03, 0.88], [3.17, 2.88, 3.42], [4.17, 0.26, 4.65], [5.14, -0.2, 3.94], [6.64, 0.19, 1.71], [8.1, 0.84, -0.87], [9.1, 0.43, -0.71], [10.04, 0.0, -0.0]],FADE=1.8,EASE=3.6;/* [초, 배 앞쪽, 배 뒤쪽] 화면 너비의 1/1000 단위 */
  const at=t=>{let i=0;while(i<POS.length-2&&t>POS[i+1][0])i++;const a=POS[i],b=POS[i+1],k=Math.max(0,Math.min(1,(t-a[0])/(b[0]-a[0])));return[a[1]+(b[1]-a[1])*k,a[2]+(b[2]-a[2])*k]},ss=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
  const mk=()=>{const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.src=film.dataset.src;return v};
- let A=mk(),B=mk(),seam=null,mix=false,vis=true,raf=0,W=0,H=0;const fx=film.getContext('2d'),pt=document.createElement('canvas'),px=pt.getContext('2d');
+ let A=mk(),B=mk(),seam=null,mix=false,vis=true,raf=0,W=0,H=0;const fx=film.getContext('2d'),pt=document.createElement('canvas'),px=pt.getContext('2d'),full=document.createElement('canvas'),fu=full.getContext('2d');
  const play=v=>v.play().catch(()=>{});
  const alone=()=>{stage.classList.remove('live');stage.classList.add('alone')};A.onerror=()=>{cancelAnimationFrame(raf);vis=false;alone()};
  /* 배가 있는 구역만 가로로 살짝 늘이거나 줄여 옮김. 구역 가장자리는 움직이지 않고 위아래는 흐리게 섞임 */
- const paint=(v,from)=>{fx.drawImage(v,0,0,W,H);if(!from)return;const w=1-ss((v.currentTime-FADE)/EASE);if(w<=0)return;const p=at(v.currentTime),dl=(from[0]-p[0])*w*W/1000,dr=(from[1]-p[1])*w*W/1000;if(Math.abs(dl)+Math.abs(dr)<.05)return;
-  const X=[.29,.4,.581,.69].map(x=>x*W),Y=.60*H,h=.38*H,to=[X[0],X[1]+dl,X[2]+dr,X[3]],k=v.videoWidth/W,ky=v.videoHeight/H;pt.width=Math.ceil(X[3]-X[0]);pt.height=Math.ceil(h);
-  for(let i=0;i<3;i++)px.drawImage(v,X[i]*k,Y*ky,(X[i+1]-X[i])*k,h*ky,to[i]-X[0],0,to[i+1]-to[i]+(i<2?.6:0),h);
-  px.globalCompositeOperation='destination-in';const g=px.createLinearGradient(0,0,0,h);g.addColorStop(0,'#0000');g.addColorStop(.09,'#000');g.addColorStop(.88,'#000');g.addColorStop(1,'#0000');px.fillStyle=g;px.fillRect(0,0,pt.width,h);px.globalCompositeOperation='source-over';fx.drawImage(pt,X[0],Y)};
+ const paint=(v,from,al=1)=>{const w=from?1-ss((v.currentTime-FADE)/EASE):0,p=at(v.currentTime),dl=w>0?(from[0]-p[0])*w*W/1000:0,dr=w>0?(from[1]-p[1])*w*W/1000:0;
+  if(Math.abs(dl)+Math.abs(dr)<.05){fx.globalAlpha=al;fx.drawImage(v,0,0,W,H);fx.globalAlpha=1;return}
+  /* 보정한 장면을 따로 완성한 뒤 한 번만 섞어야 배가 두 겹으로 비치지 않음 */
+  const X=[.29,.4,.581,.69].map(x=>Math.round(x*W)),Y=Math.round(.60*H),h=Math.round(.38*H),to=[X[0],X[1]+dl,X[2]+dr,X[3]],k=v.videoWidth/W,ky=v.videoHeight/H,pw=X[3]-X[0];
+  if(pt.width!==pw||pt.height!==h){pt.width=pw;pt.height=h}else px.clearRect(0,0,pw,h);
+  for(let i=0;i<3;i++){const r=(X[i+1]-X[i])/(to[i+1]-to[i]),o=i<2?1.5:0;px.drawImage(v,X[i]*k,Y*ky,(X[i+1]-X[i]+o*r)*k,h*ky,to[i]-X[0],0,to[i+1]-to[i]+o,h)}
+  px.globalCompositeOperation='destination-in';const g=px.createLinearGradient(0,0,0,h);g.addColorStop(0,'#0000');g.addColorStop(.09,'#000');g.addColorStop(.88,'#000');g.addColorStop(1,'#0000');px.fillStyle=g;px.fillRect(0,0,pw,h);px.globalCompositeOperation='source-over';
+  if(al>=1){fx.drawImage(v,0,0,W,H);fx.drawImage(pt,X[0],Y);return}
+  if(full.width!==W||full.height!==H){full.width=W;full.height=H}fu.drawImage(v,0,0,W,H);fu.drawImage(pt,X[0],Y);fx.globalAlpha=al;fx.drawImage(full,0,0);fx.globalAlpha=1};
  const tick=()=>{raf=0;if(!vis)return;raf=requestAnimationFrame(tick);if(A.readyState<2)return;
   if(!W){W=film.width=Math.min(2560,A.videoWidth);H=film.height=Math.round(W*A.videoHeight/A.videoWidth)}
   if(!mix&&A.duration-A.currentTime<FADE+.05){mix=true;B.currentTime=0;play(B)}
-  fx.globalAlpha=1;paint(A,seam);
-  if(mix&&B.readyState>=2&&!B.seeking){const end=at(A.currentTime);fx.globalAlpha=ss(B.currentTime/FADE);paint(B,end);fx.globalAlpha=1;
+  paint(A,seam);
+  if(mix&&B.readyState>=2&&!B.seeking){const end=at(A.currentTime);paint(B,end,ss(B.currentTime/FADE));
    if(B.currentTime>=FADE){[A,B]=[B,A];seam=at(A.duration);mix=false;B.pause();B.currentTime=0}}
   stage.classList.add('live')};
- A.onloadedmetadata=()=>{A.currentTime=6.6};A.onplaying=()=>{if(vis&&!raf)raf=requestAnimationFrame(tick)};play(A);
+ A.onloadedmetadata=()=>{A.currentTime=6.2};A.onplaying=()=>{if(vis&&!raf)raf=requestAnimationFrame(tick)};play(A);
  setTimeout(()=>{if(!stage.classList.contains('live'))stage.classList.add('alone')},9000);
  new IntersectionObserver(([e])=>{if(A.error)return;vis=e.isIntersecting;if(vis){if(!A.ended)play(A);if(mix)play(B);raf||=requestAnimationFrame(tick)}else{A.pause();B.pause()}}).observe($('hero'));
  let mx=0,x=0,on=0;const move=()=>{on=0;x+=(mx-x)*.05;stage.style.transform=`translate3d(${-x*12}px,0,0)`;if(Math.abs(mx-x)>.002)on=requestAnimationFrame(move)};
