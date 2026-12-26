@@ -573,7 +573,22 @@ const film=$('film'),stage=$('stage');
  const see=()=>{const v=!document.hidden&&!html.classList.contains('sub')&&$('hero').getBoundingClientRect().bottom>0;if(v!==vis){vis=v;v?wake():rest()}if(vis)go()};
  new IntersectionObserver(see).observe($('hero'));new MutationObserver(see).observe(html,{attributes:true,attributeFilter:['class']});for(const e of['visibilitychange','pageshow','focus','scroll'])addEventListener(e,see,{passive:true});
  const fx=film.getContext('2d',{alpha:false});fx.imageSmoothingQuality='high';
- let drawn=false;const still=async()=>{if(drawn)return;drawn=true;rest();const pic=async x=>{const m=new Image;m.src=x;await m.decode();return m},[bg,at]=await Promise.all([pic(PLATE),pic(BOAT)]),c=fx,W=2048,H=1152,Y=.537*H,t0=performance.now(),g=calm?.16:.3;
+ /* 큰 화면용: 원본 영상(1912px)을 모니터 픽셀 수에 맞춰 선명하게 늘려 그림. 안 되는 환경에서는 아래의 원래 캔버스가 그대로 보임 */
+ let hd=null;const sharp=()=>{const c=document.createElement('canvas'),g=c.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance'});if(!g)return null;
+  const sh=(t,x)=>{const h=g.createShader(t);g.shaderSource(h,x);g.compileShader(h);return h},P=g.createProgram();
+  g.attachShader(P,sh(g.VERTEX_SHADER,`#version 300 es
+out vec2 p;void main(){vec2 v=vec2(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.);p=vec2(v.x*.5+.5,.5-v.y*.5);gl_Position=vec4(v,0,1);}`));
+  g.attachShader(P,sh(g.FRAGMENT_SHADER,`#version 300 es
+precision highp float;uniform sampler2D t;uniform vec2 s;in vec2 p;out vec4 o;vec3 T(float x,float y){return texture(t,vec2(x,y)).rgb;}
+vec3 cr(vec2 uv){vec2 q=uv*s-.5,f=fract(q),b=floor(q)+.5,w0=f*(-.5+f*(1.-.5*f)),w1=1.+f*f*(-2.5+1.5*f),w2=f*(.5+f*(2.-1.5*f)),w3=f*f*(-.5+.5*f),g=w1+w2,a=(b-1.)/s,c=(b+w2/g)/s,d=(b+2.)/s;
+return max(vec3(0),(T(a.x,a.y)*w0.x+T(c.x,a.y)*g.x+T(d.x,a.y)*w3.x)*w0.y+(T(a.x,c.y)*w0.x+T(c.x,c.y)*g.x+T(d.x,c.y)*w3.x)*g.y+(T(a.x,d.y)*w0.x+T(c.x,d.y)*g.x+T(d.x,d.y)*w3.x)*w3.y);}
+void main(){vec2 e=.8/s;vec3 c=cr(p),n=T(p.x,p.y+e.y),d=T(p.x,p.y-e.y),l=T(p.x-e.x,p.y),r=T(p.x+e.x,p.y),mn=min(c,min(min(n,d),min(l,r))),mx=max(c,max(max(n,d),max(l,r)));vec3 w=-.15*sqrt(clamp(min(mn,1.-mx)/max(mx,vec3(1e-4)),0.,1.)),z=(c+(n+d+l+r)*w)/(1.+4.*w),q=(mx-mn)*.35;o=vec4(clamp(z,mn-q,mx+q),1);}`));
+  g.linkProgram(P);if(!g.getProgramParameter(P,g.LINK_STATUS))return null;g.useProgram(P);g.bindTexture(g.TEXTURE_2D,g.createTexture());for(const[a,b]of[[g.TEXTURE_MIN_FILTER,g.LINEAR],[g.TEXTURE_MAG_FILTER,g.LINEAR],[g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE],[g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE]])g.texParameteri(g.TEXTURE_2D,a,b);
+  const us=g.getUniformLocation(P,'s'),off=()=>{c.remove();hd=null};c.addEventListener('webglcontextlost',off);c.id='filmhd';let key='',avg=16,pt=0,cap=touch_?2048:3200;
+  return{off,draw(k){const n=performance.now();if(pt&&n-pt<400)avg=avg*.97+(n-pt)*.03;pt=n;if(avg>42&&cap>film.width){cap=film.width;avg=16}if(k===key)return;key=k;
+   try{const m=Math.max(stage.clientWidth/film.width,stage.clientHeight/film.height)*Math.min(devicePixelRatio||1,2),w=Math.round(Math.max(film.width,Math.min(film.width*m,Math.max(cap,film.width)))),h=Math.round(w*film.height/film.width);if(c.width!==w||c.height!==h){c.width=w;c.height=h;g.viewport(0,0,w,h)}
+    g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,film);g.uniform2f(us,film.width,film.height);g.drawArrays(g.TRIANGLES,0,3);if(!c.isConnected)film.after(c)}catch{off()}}}},touch_=matchMedia('(hover:none)').matches;
+ let drawn=false;const still=async()=>{if(drawn)return;drawn=true;hd?.off();rest();const pic=async x=>{const m=new Image;m.src=x;await m.decode();return m},[bg,at]=await Promise.all([pic(PLATE),pic(BOAT)]),c=fx,W=2048,H=1152,Y=.537*H,t0=performance.now(),g=calm?.16:.3;
   const wl=x=>{const s=Math.max(-1.2,Math.min(1.3,(x-300)/200));return 225.2+s*(20.6+s*(-13+s*8.2))};film.width=W;film.height=H;c.imageSmoothingQuality='high';
   step=()=>{const t=(performance.now()-t0)/1000,ro=(sin(t*1.05)*.6+sin(t*.67+1)*.4)*.085*g/.3,hv=(sin(t*1.05+1.2)*9+sin(t*.5)*5)*g/.3,sw=(sin(t*.33)*16+sin(t*.71+.7)*6)*g/.3;c.setTransform(1,0,0,1,0,0);c.drawImage(bg,0,0,W,H);
    for(let y=Y+16;y<H;){const d=(y-Y)/(H-Y),n=2+d*4,p=1/(d+.08),A=(.5+d*6)*g*ss((d-.02)/.12);c.drawImage(bg,12,Math.max(Y,Math.min(H-n-1,y+(1+d*6)*g*ss((d-.02)/.12)*sin(p*4.7+t*1.2))),W-24,n,-12+A*sin(p*3.4+t*1.4),y,W+24,n+.8);y+=n}
@@ -584,21 +599,21 @@ const film=$('film'),stage=$('stage');
   const POS=[[0,5.7,4.1],[0.2,5.76,3.8],[0.79,5.97,2.63],[1.5,6.09,1.54],[2.19,6.03,0.88],[3.17,2.88,3.42],[4.17,0.26,4.65],[5.14,-0.2,3.94],[6.64,0.19,1.71],[8.1,0.84,-0.87],[9.1,0.43,-0.71],[10.04,0,0]],FADE=2.4;
   const at=t=>{let i=0;while(i<POS.length-2&&t>POS[i+1][0])i++;const a=POS[i],b=POS[i+1],k=Math.max(0,Math.min(1,(t-a[0])/(b[0]-a[0])));return[a[1]+(b[1]-a[1])*k,a[2]+(b[2]-a[2])*k]},/* 이어지는 동안에는 앞 영상의 배 위치에 정확히 맞추고, 그 뒤 5초에 걸쳐 천천히 제자리로 */
   off=(t,D)=>{const e=D-FADE;if(t>=e)return[0,0];const a=Math.min(t,FADE),p=at(e+a),q=at(a),w=t<=FADE?1:1-ss((t-FADE)/(e-FADE));return[(p[0]-q[0])*w,(p[1]-q[1])*w]};
-  const mk=()=>{const v=document.createElement('video');v.muted=v.defaultMuted=true;v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v.disableRemotePlayback=true;v.src=URL_;return v},play=v=>v.play().catch(()=>{});
+  let cors=true;const mk=()=>{const v=document.createElement('video');if(cors)v.crossOrigin='anonymous';v.muted=v.defaultMuted=true;v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v.disableRemotePlayback=true;v.src=URL_+(cors?'?c=1':'');return v},play=v=>v.play().catch(()=>{});
   let A=mk(),B=mk(),mix=false,W=0,H=0,ok=false;const mkc=()=>{const e=document.createElement('canvas'),c=e.getContext('2d');c.imageSmoothingQuality='high';return[e,c]},[pt,px]=mkc(),[full,fu]=mkc();
   /* 한 장을 완성: 배 구역만 아주 조금 옮겨, 이어지는 순간 두 장면의 배가 같은 자리에 오게 함.  */
   const frame=(v,c)=>{c.drawImage(v,0,0,W,H);const D=v.duration||10.04,o_=off(v.currentTime,D),dl=o_[0]*W/1000,dr=o_[1]*W/1000;if(Math.abs(dl)+Math.abs(dr)<.04)return;
    const X=[.27,.4,.581,.71].map(x=>Math.round(x*W)),Yy=Math.round(.60*H),h=Math.round(.38*H),to=[X[0],X[1]+dl,X[2]+dr,X[3]],k=v.videoWidth/W,ky=v.videoHeight/H,pw=X[3]-X[0];if(pt.width!==pw||pt.height!==h){pt.width=pw;pt.height=h;px.imageSmoothingQuality='high'}else px.clearRect(0,0,pw,h);
    for(let i=0;i<3;i++){const r=(X[i+1]-X[i])/(to[i+1]-to[i]),o=i<2?1.5:0;px.drawImage(v,X[i]*k,Yy*ky,(X[i+1]-X[i]+o*r)*k,h*ky,to[i]-X[0],0,to[i+1]-to[i]+o,h)}
    px.globalCompositeOperation='destination-in';const g=px.createLinearGradient(0,0,0,h);g.addColorStop(0,'#0000');g.addColorStop(.09,'#000');g.addColorStop(.88,'#000');g.addColorStop(1,'#0000');px.fillStyle=g;px.fillRect(0,0,pw,h);px.globalCompositeOperation='source-over';c.drawImage(pt,X[0],Yy)};
-  const bad=()=>{if(!ok||A.error)still()};A.onerror=bad;B.onerror=()=>{};
+  const bad=()=>{if(cors&&!ok){cors=false;A=mk();B=mk();A.onerror=bad;B.onerror=()=>{};A.onloadedmetadata=()=>{A.currentTime=6.2};play(A);return}if(!ok||A.error)still()};A.onerror=bad;B.onerror=()=>{};
   step=()=>{if(drawn||A.readyState<2)return;
    if(!W){W=film.width=Math.min(2560,A.videoWidth);H=film.height=Math.round(W*A.videoHeight/A.videoWidth);full.width=W;full.height=H;fx.imageSmoothingQuality=fu.imageSmoothingQuality='high'}
    if(!mix&&B.readyState>=3&&A.duration-A.currentTime<FADE+.06){mix=true;play(B)}
    if(mix||!A.ended)frame(A,fx);
    if(mix&&B.readyState>=2){const k=B.currentTime/FADE;frame(B,fu);fx.globalAlpha=ss(k);fx.drawImage(full,0,0);fx.globalAlpha=1;if(k>=1){[A,B]=[B,A];mix=false;B.pause();B.currentTime=0}}
    else if(A.ended&&!mix){A.currentTime=0;play(A)}
-   if(!ok){ok=true;stage.classList.add('live')}};
+   if(!ok){ok=true;if(cors)hd=sharp();stage.classList.add('live')}hd?.draw(A.currentTime+'/'+(mix?B.currentTime:0)+innerWidth)};
   wake=()=>{if(drawn)return;play(A);if(mix)play(B)};rest=()=>{A.pause();B.pause()};
   A.onloadedmetadata=()=>{A.currentTime=6.2};play(A);go();setTimeout(()=>{if(!ok)still()},12000);
   /* 자동 재생이 막힌 경우 첫 터치나 클릭에서 다시 시작 */
