@@ -599,7 +599,7 @@ void main(){vec2 e=.8/s;vec3 c=cr(p),n=T(p.x,p.y+e.y),d=T(p.x,p.y-e.y),l=T(p.x-e
   const POS=[[0,5.7,4.1],[0.2,5.76,3.8],[0.79,5.97,2.63],[1.5,6.09,1.54],[2.19,6.03,0.88],[3.17,2.88,3.42],[4.17,0.26,4.65],[5.14,-0.2,3.94],[6.64,0.19,1.71],[8.1,0.84,-0.87],[9.1,0.43,-0.71],[10.04,0,0]],FADE=2.4;
   const at=t=>{let i=0;while(i<POS.length-2&&t>POS[i+1][0])i++;const a=POS[i],b=POS[i+1],k=Math.max(0,Math.min(1,(t-a[0])/(b[0]-a[0])));return[a[1]+(b[1]-a[1])*k,a[2]+(b[2]-a[2])*k]},/* 이어지는 동안에는 앞 영상의 배 위치에 정확히 맞추고, 그 뒤 5초에 걸쳐 천천히 제자리로 */
   off=(t,D)=>{const e=D-FADE;if(t>=e)return[0,0];const a=Math.min(t,FADE),p=at(e+a),q=at(a),w=t<=FADE?1:1-ss((t-FADE)/(e-FADE));return[(p[0]-q[0])*w,(p[1]-q[1])*w]};
-  let cors=true,vf=0,lf=-1,lt=0;const mk=()=>{const v=document.createElement('video');if(v.requestVideoFrameCallback){const f=()=>{vf++;v.requestVideoFrameCallback(f)};v.requestVideoFrameCallback(f)}if(cors)v.crossOrigin='anonymous';v.muted=v.defaultMuted=true;v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v.disableRemotePlayback=true;v.src=URL_+(cors?'?c=1':'');return v},play=v=>v.play().catch(()=>{});
+  let cors=true;const mk=()=>{const v=document.createElement('video');if(cors)v.crossOrigin='anonymous';v.muted=v.defaultMuted=true;v.playsInline=true;v.setAttribute('playsinline','');v.preload='auto';v.disableRemotePlayback=true;v.src=URL_+(cors?'?c=1':'');return v},play=v=>v.play().catch(()=>{});
   let A=mk(),B=mk(),mix=false,W=0,H=0,ok=false;const mkc=()=>{const e=document.createElement('canvas'),c=e.getContext('2d');c.imageSmoothingQuality='high';return[e,c]},[pt,px]=mkc(),[full,fu]=mkc();
   /* 한 장을 완성: 배 구역만 아주 조금 옮겨, 이어지는 순간 두 장면의 배가 같은 자리에 오게 함.  */
   const frame=(v,c)=>{c.drawImage(v,0,0,W,H);const D=v.duration||10.04,o_=off(v.currentTime,D),dl=o_[0]*W/1000,dr=o_[1]*W/1000;if(Math.abs(dl)+Math.abs(dr)<.04)return;
@@ -610,7 +610,6 @@ void main(){vec2 e=.8/s;vec3 c=cr(p),n=T(p.x,p.y+e.y),d=T(p.x,p.y-e.y),l=T(p.x-e
   step=()=>{if(drawn||A.readyState<2)return;
    if(!W){W=film.width=Math.min(2560,A.videoWidth);H=film.height=Math.round(W*A.videoHeight/A.videoWidth);full.width=W;full.height=H;fx.imageSmoothingQuality=fu.imageSmoothingQuality='high'}
    if(!mix&&B.readyState>=3&&A.duration-A.currentTime<FADE+.06){mix=true;play(B)}
-   const nw=performance.now();if(ok&&vf===lf&&nw-lt<70&&!A.ended)return;lf=vf;lt=nw;
    if(mix||!A.ended)frame(A,fx);
    if(mix&&B.readyState>=2){const k=B.currentTime/FADE;frame(B,fu);fx.globalAlpha=ss(k);fx.drawImage(full,0,0);fx.globalAlpha=1;if(k>=1){[A,B]=[B,A];mix=false;B.pause();B.currentTime=0}}
    else if(A.ended&&!mix){A.currentTime=0;play(A)}
